@@ -1882,3 +1882,163 @@ def test_tokens_est_is_source_loc_times_ten(tmp_path):
     assert size["loc"] == 1000
     assert size["tokens_est"] == 1000  # 100 source LOC * 10, not 1000 * 10
     assert size["tokens_est_note"].startswith("~10 tokens per line")
+
+
+# --------------------------------------------------------------------------
+# ledger — per-scope coverage accounting
+# --------------------------------------------------------------------------
+
+
+def coverage_file(repo, name: str, *lines: str) -> str:
+    """Write one coverage file under tmp/ and return its --root-relative path."""
+    path = repo.root / "tmp" / name
+    with open(path, "w", encoding="utf-8", newline="") as handle:
+        handle.write("\n".join(lines) + "\n")
+    return "tmp/" + name
+
+
+def ledger_repo(tmp_path) -> "Repo":
+    repo = Repo(tmp_path)
+    repo.file("src/a/one.py", 10)
+    repo.file("src/a/two.py", 10)
+    repo.file("src/b/three.go", 10)
+    repo.file("src/b/four.go", 40)
+    repo.write_spec(
+        scope("auth", files=["src/a/one.py", "src/a/two.py"]),
+        scope("api", files=["src/b/three.go"], spans=["src/b/four.go:1-20"]),
+    )
+    return repo
+
+
+def test_ledger_checklist_lists_every_key_sorted_and_writes_nothing(tmp_path):
+    repo = ledger_repo(tmp_path)
+    before = tree_digest(repo.root)
+    result = repo.run_spec("ledger")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == (
+        "scope api (2 files)\n"
+        "  src/b/four.go:1-20\n"
+        "  src/b/three.go\n"
+        "scope auth (2 files)\n"
+        "  src/a/one.py\n"
+        "  src/a/two.py\n"
+        "scopes: 2\n"
+    )
+    assert tree_digest(repo.root) == before
+
+
+def test_ledger_clean_verify_exits_0(tmp_path):
+    repo = ledger_repo(tmp_path)
+    auth = coverage_file(repo, "auth-cov.txt",
+                         "src/a/one.py\treviewed", "src/a/two.py\treviewed")
+    api = coverage_file(repo, "api-cov.txt",
+                        "src/b/four.go:1-20\treviewed", "src/b/three.go\tskipped: vendored copy")
+    result = repo.run_spec("ledger", "--verify", "auth=" + auth, "--verify", "api=" + api)
+    assert result.returncode == 0, result.stdout
+    assert "scope api: 1 reviewed, 1 skipped, 0 unchecked (tmp/api-cov.txt)" in result.stdout
+    assert "scope auth: 2 reviewed, 0 skipped, 0 unchecked (tmp/auth-cov.txt)" in result.stdout
+    assert result.stdout.endswith("coverage: CLEAN\n")
+
+
+def test_ledger_unchecked_extra_invalid_exit_1(tmp_path):
+    repo = ledger_repo(tmp_path)
+    auth = coverage_file(repo, "auth-cov.txt",
+                         "src/a/one.py\treviewed",
+                         "src/a/extra.py\treviewed",
+                         "src/a/two.py\tdone")
+    api = coverage_file(repo, "api-cov.txt",
+                        "src/b/four.go:1-20\treviewed", "src/b/three.go\treviewed")
+    result = repo.run_spec("ledger", "--verify", "auth=" + auth, "--verify", "api=" + api)
+    assert result.returncode == 1
+    assert "UNCHECKED auth \u2014 src/a/two.py" in result.stdout
+    assert "EXTRA auth \u2014 src/a/extra.py" in result.stdout
+    assert ("INVALID tmp/auth-cov.txt \u2014 line 3: invalid status 'done' for src/a/two.py"
+            in result.stdout)
+    assert result.stdout.endswith("coverage: 3 problem(s)\n")
+
+
+def test_ledger_missing_scope_and_missing_file_exit_1(tmp_path):
+    repo = ledger_repo(tmp_path)
+    auth = coverage_file(repo, "auth-cov.txt",
+                         "src/a/one.py\treviewed", "src/a/two.py\treviewed")
+    result = repo.run_spec("ledger", "--verify", "auth=" + auth,
+                           "--verify", "api=tmp/nope.txt")
+    assert result.returncode == 1
+    assert "MISSING api \u2014 no --verify file\n" not in result.stdout  # api HAS a file arg
+    assert "MISSING FILE api \u2014 tmp/nope.txt" in result.stdout
+
+    result = repo.run_spec("ledger", "--verify", "api=tmp/nope.txt")
+    assert result.returncode == 1
+    assert "MISSING auth \u2014 no --verify file" in result.stdout
+
+
+def test_ledger_unknown_scope_exits_2(tmp_path):
+    repo = ledger_repo(tmp_path)
+    result = repo.run_spec("ledger", "--verify", "nope=tmp/x.txt")
+    assert result.returncode == 2
+    assert "--verify names unknown scope 'nope'" in result.stderr
+
+
+def test_ledger_duplicate_verify_scope_exits_2(tmp_path):
+    repo = ledger_repo(tmp_path)
+    auth = coverage_file(repo, "auth-cov.txt",
+                         "src/a/one.py\treviewed", "src/a/two.py\treviewed")
+    result = repo.run_spec("ledger", "--verify", "auth=" + auth, "--verify", "auth=tmp/other.txt")
+    assert result.returncode == 2
+    assert "--verify names scope 'auth' twice" in result.stderr
+
+
+def test_ledger_verify_requires_scope_equals_file(tmp_path):
+    repo = ledger_repo(tmp_path)
+    result = repo.run_spec("ledger", "--verify", "auth")
+    assert result.returncode == 2
+    assert "--verify expects SCOPE=FILE" in result.stderr
+
+
+def test_ledger_normalises_backslash_paths(tmp_path):
+    repo = ledger_repo(tmp_path)
+    auth = coverage_file(repo, "auth-cov.txt",
+                         "src\\a\\one.py\treviewed", "src\\a\\two.py\treviewed")
+    api = coverage_file(repo, "api-cov.txt",
+                        "src/b/four.go:1-20\treviewed", "src/b/three.go\treviewed")
+    result = repo.run_spec("ledger", "--verify", "auth=" + auth, "--verify", "api=" + api)
+    assert result.returncode == 0, result.stdout
+    assert result.stdout.endswith("coverage: CLEAN\n")
+
+
+def test_ledger_json_reports_per_scope_counts(tmp_path):
+    repo = ledger_repo(tmp_path)
+    auth = coverage_file(repo, "auth-cov.txt",
+                         "src/a/one.py\treviewed", "src/a/two.py\tskipped: generated")
+    api = coverage_file(repo, "api-cov.txt",
+                        "src/b/four.go:1-20\treviewed", "src/b/three.go\treviewed")
+    result = repo.run_spec("ledger", "--verify", "auth=" + auth, "--verify", "api=" + api, "--json")
+    assert result.returncode == 0, result.stdout
+    doc = json.loads(result.stdout)
+    assert doc["command"] == "ledger"
+    assert doc["ok"] is True
+    assert [item["id"] for item in doc["scopes"]] == ["api", "auth"]
+    assert doc["scopes"][1]["reviewed"] == 1
+    assert doc["scopes"][1]["skipped"] == 1
+    assert doc["scopes"][1]["unchecked"] == []
+    assert doc["errors"] == []
+
+
+def test_ledger_is_deterministic(tmp_path):
+    repo = ledger_repo(tmp_path)
+    auth = coverage_file(repo, "auth-cov.txt",
+                         "src/a/one.py\treviewed", "src/a/two.py\treviewed")
+    api = coverage_file(repo, "api-cov.txt",
+                        "src/b/four.go:1-20\treviewed", "src/b/three.go\treviewed")
+    first = repo.run_spec("ledger", "--verify", "auth=" + auth, "--verify", "api=" + api)
+    second = repo.run_spec("ledger", "--verify", "auth=" + auth, "--verify", "api=" + api)
+    assert first.stdout == second.stdout
+
+
+def test_ledger_reads_the_plan_spec(tmp_path):
+    repo = Repo(tmp_path)
+    repo.file("src/a.py", 100)
+    repo.write_plan(scope("core", files=["src/*.py"]))
+    result = repo.run("ledger")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == "scope core (1 files)\n  src/a.py\nscopes: 1\n"

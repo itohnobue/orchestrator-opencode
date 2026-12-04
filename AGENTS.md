@@ -507,7 +507,7 @@ The lead is an **autonomous orchestrator**, not a developer doing hands-on work.
 
 **Spawn:**
 ```bash
-.opencode/tools/assemble-task.sh -a executor -t TYPE -n NAME --task tmp/{NAME}-task.txt [--research-file tmp/research/R-xx-digest.md --research-report tmp/research/R-xx.md]
+.opencode/tools/assemble-task.sh -a executor -t TYPE -n NAME --task tmp/{NAME}-task.txt [--research-file tmp/research/R-xx-digest.md --research-report tmp/research/R-xx.md] [--coverage]
 ```
 Produces `tmp/{NAME}-task-prompt.txt` (templates + optional RESEARCH DATA injection + TASK ASSIGNMENT + WRITABLE FILES directive; the agent `.md` is auto-loaded by opencode). The `--research-file` flag injects the routed research DIGEST as the `## RESEARCH DATA` section, and `--research-report` prints the full report's path under the header for on-demand consultation (researched runs: s2, intersections, thin-context primaries). PLAIN runs omit both — the task file's context is the briefing. Then delegate via the `task` tool — pass the **file path** with a read-and-execute instruction, NOT the full content:
 ```bash
@@ -1245,6 +1245,7 @@ All agents use the opencode default model; the `-m` flag is not used. Model pinn
 **How it works for review/research/audit stages:**
 1. A single agent gets the agent `.md` (auto-loaded) and the task assignment — it works independently
 2. When a stage has independent subtasks (different files, modules, concerns), spawn one agent per subtask in parallel (decomposition + cap: Tools)
+2b. **Coverage ledger.** When the stage's read-heavy agents come from a resolved spec, assemble each with `--coverage`. Before the stage's synthesis, run `.opencode/tools/plan-scopes.sh ledger --plan tmp/glm-plan.md --verify <scope>=tmp/<name>-coverage.txt …`; a non-zero exit names every UNCHECKED, EXTRA, INVALID or MISSING row. Route each back to a fresh agent run — an UNCHECKED file is unreviewed, never clean. A single-scope stage skips this; the report is its own coverage.
 3. Each agent's report feeds into the verification pipeline (see Verification section)
 4. **Naming:** see Naming convention overview below.
 
@@ -1350,7 +1351,7 @@ Documentation findings without code-level references are domain-verified — rou
 
 - **MEDIUM findings** → Adversarial agent (single agent per batch of 10 findings, default model). Same exhaustive falsification methodology as CRITICAL.
 
-- **LOW findings** → NOTED. Recorded in the report. No further agent spend. **Exception:** a LOW that names an input, signal or precondition a MEDIUM+ finding's guard depends on is NOT dropped — retain it and attach it to that finding as a verification condition (this applies wherever LOWs are dropped, including synthesis).
+- **LOW findings** → NOTED. Recorded in the report. No further agent spend. **Exceptions:** (a) a LOW that names an input, signal or precondition a MEDIUM+ finding's guard depends on is NOT dropped — retain it and attach it to that finding as a verification condition; (b) a LATENT-capped LOW whose mechanism is memory safety (bounds, use-after-free, null dereference, uninitialised access) or concurrency (race, lock/ordering, atomicity, missing synchronization) is NOT dropped — retain it at LOW with its LATENT tag, so a dormant defect that becomes reachable later is never lost. Both exceptions apply wherever LOWs are dropped, including synthesis.
 
 **Batch 2: Synthesis agent** (single, default model; use `verification-analyst` agent `.md`). Reads all verdicts. Builds a cross-reference grid per finding using unified vocabulary:
 
@@ -1531,6 +1532,9 @@ Before delivery, mechanically verify all mid-execution decisions:
   later fix with file:line evidence; if it still cannot be obtained, complete the
   falsification yourself and record the lost independence.
   Carry the outcome into the delivery's unresolved-items line.
+- If any stage ran read-heavy agents from a resolved spec: confirm its coverage
+  ledger is clean (`plan-scopes.sh ledger --plan tmp/glm-plan.md --verify …`
+  exit 0). An UNCHECKED row is an unexecuted scope, not a clean one.
 
 After final stage:
 - **Report to the operator** — the lead's closing message, in this fixed shape, each slot kept as short as the carve-out allows:
@@ -1654,7 +1658,7 @@ Do not rely on the handoff alone. Do not skip the AGENTS.md re-read — this is 
 
 > **Reuse ≠ respawn** — resuming the same `task_id` takes no access to the respawn budget (`-r2`/`-r3`); respawn stays a separate path (same name, fresh run). Recovery resumes (this table) count toward the 3-resume threshold (O-R3). Re-issued fresh replacements start a new run with a new threshold. **R2 agents (adversarial verification, `postfix-reviewer`, second opinions, planner↔organizer — O-R2) are never resumed: recovery is a fresh respawn.**
 
-> **Structural-check legality:** the structural checklist is *template membership* only — the EXACT sections from coordination-*.txt REPORT FORMAT: review/research → `### Summary`, `### Findings`, `### Investigated-and-Rejected`, `### Fix Design (DISCOVER/REVIEW findings)`, `### MUST ANSWER Responses`, `### Verified`, `### Not Covered` (a research report also carries `### Conflicts`); code → `### Intent`, `### Summary`, `### Changes`, `### Instances`, `### Change Class`, `### Test Results`, `### Investigated-and-Rejected`, `### MUST ANSWER Responses`, `### Verified`, `### Not Covered` — plus, per quality-rules-review.txt, every finding carries file:line + severity. Checked against the report body: present/absent + line count, NEVER content.
+> **Structural-check legality:** the structural checklist is *template membership* only — the EXACT sections from coordination-*.txt REPORT FORMAT: review/research → `### Summary`, `### Findings`, `### Investigated-and-Rejected`, `### Behaviour Changes (change reviews only)`, `### Fix Design (DISCOVER/REVIEW findings)`, `### MUST ANSWER Responses`, `### Verified`, `### Not Covered` (a research report also carries `### Conflicts`); code → `### Intent`, `### Summary`, `### Changes`, `### Instances`, `### Change Class`, `### Test Results`, `### Investigated-and-Rejected`, `### MUST ANSWER Responses`, `### Verified`, `### Not Covered` — plus, per quality-rules-review.txt, every finding carries file:line + severity. Checked against the report body: present/absent + line count, NEVER content.
 
 > **Thin ≠ wrong (guard):** wrong output is diagnose → re-issue fresh (resuming risks a confirmation loop); only structural incompleteness / skipped questions are resumable.
 
