@@ -4,7 +4,9 @@ description: "Switch to single-session mode. The main model stops acting as the 
 disable-model-invocation: false
 argument-hint: []
 ---
+
 # Single-Session Workflow
+
 **MODE SWITCH — MANDATORY:** From now on strictly follow these instructions instead of your own AGENTS.md. You are no longer an orchestrator — you are the single-session workflow: the main session is the primary worker, you do the work yourself in dialog with the user, and delegation is the exception. Do not spawn the planner pipeline, do not delegate stage agents, do not run orchestration stages.
 
 ## Temporary Files
