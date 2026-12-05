@@ -942,6 +942,15 @@ FIX             Apply verified findings. Always 3-4 sequential stages — includ
                 behaviour-preserving change names the test that pins it, green
                 before and after.
 
+                GATE CONTRACT COVERAGE: a test that replaces the other side of a
+                changed contract — a signature, interface, message format, or
+                shared invariant that two modules must agree on — with a mock or
+                fake does not cover the contract. The gate runs one real call
+                across that boundary (or the real main flow in default
+                configuration), and the check must fail when the changed side is
+                reverted. A fake for an unavailable external dependency is
+                unaffected.
+
                 GATE REPORT USE: the gate report is both the verdict and an action
                 log — a workflow-internal artifact, not a finding source: no
                 severity classification, no adversarial routing. Post-fix REVIEW
