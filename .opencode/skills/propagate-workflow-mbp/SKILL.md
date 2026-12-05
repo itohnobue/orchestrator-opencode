@@ -171,7 +171,7 @@ Full-scale cross-repo verification:
 ## Working Notes
 
 - `orchestrator-opencode` itself is the source — do not modify it during propagation
-- **Shared tools + plugin:** the shared tools, `plugin/fix-prompt.js`, `plugin/handoff-compaction.js`, `templates/severity-guide.txt`, and `agents/prepare-agent.md` originate from `single-session-opencode` (source of truth). Before propagating, ensure they are in sync via the local `sync-shared-tools` skill; edits to those files are made in single-session-opencode first. The compaction plugin's 8-section template mirrors the shared `handoff` skill — propagate both in the same run, and never let the two templates diverge.
+- **Shared tools + plugin:** the shared tools, `plugin/subagent-barrier.js`, `plugin/handoff-compaction.js`, `templates/severity-guide.txt`, and `agents/prepare-agent.md` originate from `single-session-opencode` (source of truth). Before propagating, ensure they are in sync via the local `sync-shared-tools` skill; edits to those files are made in single-session-opencode first. The compaction plugin's 8-section template mirrors the shared `handoff` skill — propagate both in the same run, and never let the two templates diverge.
 - orchestrator-opencode is public: if the workflow change is user-facing (e.g., a documented feature in the README), update its README in the same commit
 - Different remotes (aoizora.ru vs git.privacyeverywhere.net) — push uses each repo's own origin, no cross-remote assumptions
 - If a step fails or a repo has conflicts: STOP, diagnose, fix before proceeding — do not skip or force
