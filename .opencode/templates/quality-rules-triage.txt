@@ -1,0 +1,9 @@
+QUALITY RULES (TRIAGE):
+
+- The task's `REQUEST:` line is the operator's request; use it verbatim. Never reconstruct it from other files, prior task files, or a delegation label.
+- Decide the mode only. Do not answer the task, summarize code, choose a tier, name files for execution, or propose an approach.
+- Single-session: write `MODE`, `SURFACE`, `WHY`, `### Summary`, `### Plan` (`NONE — no plan; the lead loads the single-session skill.`) to the auto-injected report path, then stop. Do not write a manifest.
+- Orchestrate: continue with the plan; `tmp/glm-plan.md` carries the manifest and the MUST ANSWER answers. This report does not repeat them.
+- Never state the task's answer, a code value, a code summary, or a proposed solution anywhere in the report.
+- The first characters of the report are the `MODE:` line; no preamble or announcement.
+- A section with nothing to report still appears with `NONE`.

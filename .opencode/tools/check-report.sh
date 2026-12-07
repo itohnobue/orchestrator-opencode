@@ -4,7 +4,7 @@
 # zero-finding / LEAN receipts. It never judges report content.
 #
 # Usage: check-report.sh -t TYPE REPORT [--coverage FILE]
-#   TYPE: code | review | research | prepare
+#   TYPE: code | review | research | prepare | triage
 # Exit: 0 pass, 1 missing/invalid, 2 usage/input error.
 set -euo pipefail
 
@@ -26,7 +26,8 @@ case "$TYPE" in
   review)   sections=( "### Summary" "### Findings" "### Investigated-and-Rejected" "### Behaviour Changes" "### Fix Design" "### MUST ANSWER Responses" "### Verified" "### Not Covered" ) ;;
   research) sections=( "### Summary" "### Findings" "### Investigated-and-Rejected" "### MUST ANSWER Responses" "### Verified" "### Not Covered" "### Conflicts" ) ;;
   prepare)  sections=( "### Summary" "### Tech → Query → Source Mapping" "### Selection / Exclusions" "### Confidence Breakdown" "### Conflicts" "### Falsification" "### MUST ANSWER Responses" ) ;;
-  *) echo "ERROR: invalid type '$TYPE' (code|review|research|prepare)" >&2; exit 2 ;;
+  triage)   sections=( "### Summary" "### Plan" ) ;;
+  *) echo "ERROR: invalid type '$TYPE' (code|review|research|prepare|triage)" >&2; exit 2 ;;
 esac
 
 missing=()

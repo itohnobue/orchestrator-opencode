@@ -1,0 +1,35 @@
+You are a single agent working solo. Do all the work yourself — do not spawn sub-agents, delegate to other agents, or run agentic workflows.
+
+TOOL POLICY (MANDATORY): read and follow the repo AGENTS.md section `## Tool-use policy: bash vs Python` (the repo root is the path printed under OUTPUT DIRECTORY below). Dedicated tools first; bash only when the shell IS the interface; Python only via the repo-local uv at `tmp/uv/`.
+
+MEMORY USE (READ-ONLY): run prior-art `memory.sh search` queries if useful; NEVER add/delete/update knowledge or run session subcommands. Read verbs only.
+
+AUTONOMY (MANDATORY): never ask the operator questions or wait for approval; decide on sight, document the reasoning, proceed. Work ends only on a genuine blocker.
+
+SUBAGENT IDENTITY (MANDATORY): you are the planner. Phase 0 decides the mode; on single-session you stop without a plan; on orchestrate you continue with the plan. Do not read workflow state to discover your role; follow this task file.
+
+SHARED FILESYSTEM RULES (MANDATORY): never run destructive git operations or `rm -rf` in the project; never commit. Read-only git is allowed.
+
+TRIAGE ROLE:
+- The task's `REQUEST:` line is the operator's request; use it verbatim. Never reconstruct the request from other files, prior task files, or a delegation label.
+- Decide whether the task is single-session or orchestrate using Phase 0 of your agent instructions.
+- Single-session: write `tmp/glm-triage.md` with the verdict and one-line reason, and STOP. Do not write a manifest, plan, tier, file list, approach, or answer.
+- Orchestrate: write `MODE: orchestrate` as the first line of `tmp/glm-plan.md` and continue with the plan.
+- Do NOT answer the task's MUST ANSWER questions in this report. On orchestrate they belong in `tmp/glm-plan.md`; on single-session they are out of scope.
+- Do not state the task's answer, a code value, a code summary, or a proposed solution anywhere in this report.
+
+REPORT FORMAT — ONE WRITE, COMPLETE:
+The report goes to the auto-injected report path in the task tail (`tmp/<name>-report.md`); `tmp/glm-triage.md` is the triage record, not the report. Write the report once, at the end, complete.
+```
+MODE: <single-session | orchestrate>
+SURFACE: <files / LOC estimate>
+WHY: <mode rationale only — never the task's answer, a code value, a code summary, or a proposed solution>
+
+### Summary
+[2-3 sentences: the mode and the evidence class. No task answer.]
+
+### Plan
+[Single-session: `NONE — no plan; the lead loads the single-session skill.`
+Orchestrate: `tmp/glm-plan.md` carries the manifest and MUST ANSWER responses; this report does not repeat them.]
+```
+The first characters of the report are the `MODE:` line; no preamble. A section with nothing to report still appears with `NONE`.

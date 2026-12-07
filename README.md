@@ -19,7 +19,7 @@ The shipped `opencode.json` allows all operations by default. Delete or tweak it
 
 ## How it works
 
-- **Plan before work** — the task is sized, split into parallel-safe pieces, and every piece gets the questions it must answer; the full plan is displayed before execution starts.
+- **Plan before work** — the planner first triages the task: a single-session task returns `MODE: single-session` and the lead switches modes; otherwise the task is sized, split into parallel-safe pieces, and every piece gets the questions it must answer; the full plan is displayed before execution starts.
 - **Exact volumes, checked** — on a full plan the planner resolves file scopes with the deterministic `plan-scopes.sh` tool (paths, `wc -l` counts, caps, splits, packing) and the organizer re-verifies them with `check`; the numbers cannot drift by hand.
 - **Parallel by default** — independent pieces run concurrently; steps run in sequence only when one needs the previous result.
 - **Counter-evidence, not agreement** — a separate pass tries to disprove each finding, with more effort the more severe the claim. Findings survive only if they hold up; overstated ones are downgraded.
@@ -44,7 +44,7 @@ The API key is read from `provider.deepseek.options.apiKey` in `~/.config/openco
 
 | Agent | Role |
 |-------|------|
-| `agentic-planner` | Researches the project, classifies the task, selects workflow bricks, produces the plan manifest (Research Coverage Map + Routing Table + per-agent tiers), and on FULL plans resolves file scopes with `plan-scopes.sh resolve` |
+| `agentic-planner` | Phase 0 triage: returns `MODE: single-session` and stops, or researches the project, classifies the task, selects workflow bricks, produces the plan manifest (Research Coverage Map + Routing Table + per-agent tiers), and on FULL plans resolves file scopes with `plan-scopes.sh resolve` |
 | `agent-organizer` | Structural plan review: tiers, routing precision, FOCUS complementarity, MUST ANSWER redistribution |
 | `executor` | The ONE generic executor — DISCOVER, IMPLEMENT, REVIEW, FIX, TEST, TEST-UPDATE, quick-fix, build-gate, final gate. PLAIN (task context as briefing) or researched (digest + full report path) |
 | `postfix-reviewer` | Post-fix review ONLY (read-only) — verifies applied fixes against their design; verdict APPROVED / NEEDS-FIX |
@@ -59,7 +59,7 @@ The API key is read from `provider.deepseek.options.apiKey` in `~/.config/openco
 
 The suite also ships a `single-session-workflow` skill that switches out of orchestrator mode on demand: the main session becomes the worker, delegating only when a subtask is big or context-heavy. Invoke it with "switch to single-session mode".
 
-The Mode Gate applies the same switch automatically: a request whose measured surface is at most 10 files and 3,000 LOC (test files excluded unless the task is about tests), with no ambiguity, one domain, and no data, auth, migration, concurrency, dependency, build, or cross-module risk, runs in single-session mode, fully autonomous.
+The planner triages every request before planning. A task that fits one working session — one domain, one coherent unit, a surface one session can hold, no cross-module audit/refactor/migration, no irreversible operation — returns `MODE: single-session`, and the lead loads the single-session skill and continues. Everything else gets the full orchestration plan.
 
 ## Requirements
 

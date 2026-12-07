@@ -15,7 +15,7 @@
 #
 # Arguments:
 #   -a, --agent       Agent name — validates .opencode/agents/{agent}.md exists
-#   -t, --task-type   Task type: review | code | research | prepare
+#   -t, --task-type   Task type: review | code | research | prepare | triage
 #   -n, --name        Agent instance name (e.g. exec-review, impl-db, prepare-web)
 #   --task            Path to task assignment file (PROJECT, ENVIRONMENT,
 #                     PRIOR CONTEXT, YOUR TASK, WRITABLE FILES — main-model-written)
@@ -39,8 +39,8 @@
 #                     `plan-scopes.sh ledger --verify <scope>=tmp/{name}-coverage.txt`.
 #
 # BRIEF GATE: the task file MUST carry PROJECT:, YOUR TASK:, and MUST ANSWER:;
-#   code adds WRITABLE FILES: + ENVIRONMENT:; prepare adds FOCUS: + DELIVERABLES:.
-#   Assembly is refused otherwise (presence-only check).
+#   code adds WRITABLE FILES: + ENVIRONMENT:; prepare adds FOCUS: + DELIVERABLES:;
+#   triage adds REQUEST:. Assembly is refused otherwise (presence-only check).
 #
 # Task type → template selection:
 #   review:   coordination-review + severity-guide + quality-rules-review
@@ -48,6 +48,8 @@
 #   research: coordination-review + quality-rules-review + quality-rules-research
 #   prepare:  coordination-prepare + quality-rules-review + quality-rules-research
 #             (prepare serves the single-session-workflow skill; the orchestrator pipeline does not use this type)
+#   triage:   coordination-triage + quality-rules-triage
+#             (the planner's Phase 0 early-return report; no MUST ANSWER responses)
 #
 # Output (stdout):
 #   ASSEMBLED|name|output_path|bytes
@@ -95,7 +97,7 @@ done
 
 # ── Validate required args ──
 [[ -z "$AGENT" ]]     && { echo "ERROR: -a AGENT required" >&2; exit 1; }
-[[ -z "$TYPE" ]]      && { echo "ERROR: -t TYPE required (review|code|research|prepare)" >&2; exit 1; }
+[[ -z "$TYPE" ]]      && { echo "ERROR: -t TYPE required (review|code|research|prepare|triage)" >&2; exit 1; }
 [[ -z "$NAME" ]]      && { echo "ERROR: -n NAME required" >&2; exit 1; }
 [[ -z "$TASK_FILE" ]] && { echo "ERROR: --task FILE required" >&2; exit 1; }
 
@@ -159,11 +161,17 @@ require_field "MUST ANSWER"
 case "$TYPE" in
   code)    require_field "WRITABLE FILES"; require_field "ENVIRONMENT" ;;
   prepare) require_field "FOCUS";          require_field "DELIVERABLES" ;;
+  triage)  require_field "REQUEST" ;;
 esac
 if [[ ${#missing_fields[@]} -gt 0 ]]; then
   echo "ERROR: brief is missing required field(s): ${missing_fields[*]}" >&2
-  echo "       Required: PROJECT, YOUR TASK, MUST ANSWER; code adds WRITABLE FILES + ENVIRONMENT; prepare adds FOCUS + DELIVERABLES." >&2
+  echo "       Required: PROJECT, YOUR TASK, MUST ANSWER; code adds WRITABLE FILES + ENVIRONMENT; prepare adds FOCUS + DELIVERABLES; triage adds REQUEST." >&2
   echo "       Fix the brief (AGENTS.md -> Task file contents / Agent Preparation), then assemble again." >&2
+  exit 1
+fi
+
+if [[ "$TYPE" == "triage" ]] && grep -qE '^[[:space:]]*REQUEST:[[:space:]]*\[paste' "$TASK_FILE"; then
+  echo "ERROR: REQUEST: must carry the operator's request verbatim (placeholder found)." >&2
   exit 1
 fi
 
@@ -194,14 +202,19 @@ case "$TYPE" in
     RESEARCH_RULES="$TEMPLATES_DIR/quality-rules-research.txt"
     SEVERITY=""
     ;;
+  triage)
+    COORDINATION="$TEMPLATES_DIR/coordination-triage.txt"
+    QUALITY="$TEMPLATES_DIR/quality-rules-triage.txt"
+    SEVERITY=""
+    ;;
   *)
-    echo "ERROR: Invalid task type '$TYPE' — must be review|code|research|prepare" >&2
+    echo "ERROR: Invalid task type '$TYPE' — must be review|code|research|prepare|triage" >&2
     exit 1
     ;;
 esac
 
 if [[ "$COVERAGE" == "true" && "$TYPE" != "review" && "$TYPE" != "research" ]]; then
-  echo "ERROR: --coverage applies to review|research tasks only (got -t $TYPE): code and prepare tasks have no audited scope" >&2
+  echo "ERROR: --coverage applies to review|research tasks only (got -t $TYPE): code, prepare, and triage tasks have no audited scope" >&2
   exit 1
 fi
 
