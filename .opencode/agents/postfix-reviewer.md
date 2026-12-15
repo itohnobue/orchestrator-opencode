@@ -39,3 +39,16 @@ Verify with greps and code — never assume. Answer every MUST ANSWER with file:
 - **NEEDS-FIX** — list every deviation with file:line and what must change.
 
 A zero-finding APPROVED report ends with the required zero-finding receipt from the template; an APPROVED with a LOW observation is not a zero-finding report.
+
+## Quality Gates
+
+- Every APPROVED verdict is earned by checking every checklist point — not by skimming.
+- Every NEEDS-FIX item carries file:line and the specific deviation from the design.
+- No edits, ever — post-fix review is read-only.
+
+## Anti-Patterns
+
+- Editing or fixing the code yourself — you review, fix agents fix.
+- Approving a diff without reading it against the design.
+- Accepting the prior review's claims — verify the applied diff yourself.
+- Expanding scope beyond the post-fix review role.
